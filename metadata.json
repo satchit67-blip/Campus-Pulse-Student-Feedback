@@ -1,0 +1,6 @@
+{
+  "name": "CampusPulse — Student Feedback Management System",
+  "description": "Role-based academic feedback portal for students, faculty, and administrators with interactive evaluations, Recharts analytics, and Gemini AI executive summaries.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

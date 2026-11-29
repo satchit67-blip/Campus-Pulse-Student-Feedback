@@ -1,0 +1,362 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import axios from 'axios';
+import { CheckCircle2, ClipboardList, Send, Star } from 'lucide-react';
+
+const CATEGORIES = ['All', 'Teacher', 'Course', 'Facility'];
+const RATING_LABELS = {
+  1: 'Poor',
+  2: 'Needs work',
+  3: 'Satisfactory',
+  4: 'Good',
+  5: 'Excellent',
+};
+
+export default function StudentDashboard({ user }) {
+  const [forms, setForms] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [activeCategory, setActiveCategory] = useState('All');
+  const [selectedFormId, setSelectedFormId] = useState(null);
+
+  const [answers, setAnswers] = useState({});
+  const [hoveredRatings, setHoveredRatings] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(null);
+  const [submitSuccess, setSubmitSuccess] = useState(null);
+
+  const fetchForms = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const response = await axios.get('/api/forms', {
+        params: { student_usn: user.username },
+      });
+      const fetched = response.data.forms || [];
+      setForms(fetched);
+      setSelectedFormId((prev) => {
+        if (prev && fetched.some((f) => f.id === prev)) return prev;
+        const firstOpen = fetched.find((f) => !f.has_submitted);
+        return firstOpen ? firstOpen.id : fetched[0]?.id ?? null;
+      });
+    } catch (err) {
+      setLoadError(err.response?.data?.detail || 'Could not load active feedback forms.');
+    } finally {
+      setLoading(false);
+    }
+  }, [user.username]);
+
+  useEffect(() => {
+    fetchForms();
+  }, [fetchForms]);
+
+  const filteredForms = useMemo(() => {
+    if (activeCategory === 'All') return forms;
+    return forms.filter((f) => f.category === activeCategory);
+  }, [forms, activeCategory]);
+
+  const selectedForm = useMemo(() => {
+    return filteredForms.find((f) => f.id === selectedFormId) || filteredForms[0] || null;
+  }, [filteredForms, selectedFormId]);
+
+  useEffect(() => {
+    setAnswers({});
+    setHoveredRatings({});
+    setSubmitError(null);
+    setSubmitSuccess(null);
+  }, [selectedForm?.id]);
+
+  const completedCount = forms.filter((f) => f.has_submitted).length;
+  const pendingCount = forms.length - completedCount;
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedForm) return;
+
+    setSubmitError(null);
+    setSubmitSuccess(null);
+
+    for (const q of selectedForm.questions) {
+      if (q.type === 'rating') {
+        const val = Number(answers[q.id]);
+        if (!val || val < 1 || val > 5) {
+          setSubmitError(`Please select a 1–5 star rating for "${q.text}".`);
+          return;
+        }
+      }
+    }
+
+    setSubmitting(true);
+    try {
+      const response = await axios.post(`/api/forms/${selectedForm.id}/submit`, {
+        student_usn: user.username,
+        answers,
+      });
+      setSubmitSuccess(response.data.message || 'Feedback submitted successfully.');
+      setForms((prev) =>
+        prev.map((f) =>
+          f.id === selectedForm.id
+            ? { ...f, has_submitted: true, response_count: f.response_count + 1 }
+            : f
+        )
+      );
+    } catch (err) {
+      setSubmitError(err.response?.data?.detail || 'Failed to submit feedback.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-slate-200">
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-slate-500">
+            Student Evaluation Workspace · <span className="font-mono">{user.username}</span>
+          </p>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+            Active Feedback Forms
+          </h1>
+          <p className="text-sm text-slate-600 max-w-2xl">
+            Share honest evaluations for your courses, faculty, and campus facilities. Each student may submit once per form.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-8 shrink-0">
+          <div>
+            <p className="text-xs text-slate-500">Pending</p>
+            <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900">{pendingCount}</p>
+          </div>
+          <div className="h-9 w-px bg-slate-200" />
+          <div>
+            <p className="text-xs text-slate-500">Completed</p>
+            <p className="font-mono text-2xl font-semibold tabular-nums text-emerald-700">{completedCount}</p>
+          </div>
+          <div className="h-9 w-px bg-slate-200" />
+          <div>
+            <p className="text-xs text-slate-500">Total Active</p>
+            <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900">{forms.length}</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
+        {CATEGORIES.map((cat) => {
+          const count = cat === 'All' ? forms.length : forms.filter((f) => f.category === cat).length;
+          return (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setActiveCategory(cat)}
+              className={`px-3.5 py-1.5 text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                activeCategory === cat
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {cat}{' '}
+              <span className="font-mono text-xs text-slate-400 tabular-nums ml-1">{count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {loadError && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {loadError}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <div className="lg:col-span-4 space-y-3">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="h-24 rounded-xl bg-white border border-slate-200 animate-pulse" />
+            ))}
+          </div>
+          <div className="lg:col-span-8 h-96 rounded-xl bg-white border border-slate-200 animate-pulse" />
+        </div>
+      ) : filteredForms.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-2">
+          <ClipboardList className="w-8 h-8 text-slate-400 mx-auto" />
+          <h2 className="font-display text-lg font-semibold text-slate-900">
+            No forms in {activeCategory}
+          </h2>
+          <p className="text-sm text-slate-500">Switch categories or check back later.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-4 space-y-2.5">
+            {filteredForms.map((form) => (
+              <button
+                key={form.id}
+                type="button"
+                onClick={() => setSelectedFormId(form.id)}
+                className={`w-full text-left p-4 rounded-xl border transition-colors cursor-pointer ${
+                  selectedForm?.id === form.id
+                    ? 'bg-white border-blue-600 ring-1 ring-blue-600/20'
+                    : 'bg-white border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="font-display text-sm font-semibold text-slate-900 leading-snug">
+                    {form.title}
+                  </h3>
+                  {form.has_submitted && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />}
+                </div>
+                <div className="mt-2 flex items-center gap-2 text-xs text-slate-500">
+                  <span>{form.category}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono tabular-nums">{form.questions.length} questions</span>
+                  <span aria-hidden="true">·</span>
+                  <span className={form.has_submitted ? 'text-emerald-700 font-medium' : 'text-blue-700 font-medium'}>
+                    {form.has_submitted ? 'Submitted' : 'Open'}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+
+          <div className="lg:col-span-8">
+            {selectedForm && (
+              <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-6">
+                <div className="pb-6 border-b border-slate-200 space-y-2">
+                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                    <span className="font-medium text-slate-700">{selectedForm.category}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Published by {selectedForm.created_by}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums">{selectedForm.response_count} responses</span>
+                  </div>
+                  <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900">
+                    {selectedForm.title}
+                  </h2>
+                  {selectedForm.description && (
+                    <p className="text-sm text-slate-600 leading-relaxed">{selectedForm.description}</p>
+                  )}
+                </div>
+
+                {selectedForm.has_submitted ? (
+                  <div className="py-10 px-4 text-center space-y-3">
+                    <div className="w-12 h-12 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto">
+                      <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+                    </div>
+                    <h3 className="font-display text-lg font-semibold text-slate-900">
+                      Feedback Already Submitted
+                    </h3>
+                    <p className="text-sm text-slate-600 max-w-md mx-auto">
+                      {submitSuccess ||
+                        `Your submission under USN ${user.username} is recorded. Duplicate entries for the same form are blocked.`}
+                    </p>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSubmit} className="space-y-7">
+                    {selectedForm.questions.map((question, idx) => {
+                      const currentRating = Number(answers[question.id] || 0);
+                      const previewRating = hoveredRatings[question.id] || currentRating;
+
+                      return (
+                        <div
+                          key={question.id}
+                          className="pb-6 border-b border-slate-100 last:border-b-0 last:pb-0 space-y-3"
+                        >
+                          <div className="flex items-baseline gap-2.5">
+                            <span className="font-mono text-xs font-medium text-slate-400 tabular-nums shrink-0">
+                              {String(idx + 1).padStart(2, '0')}.
+                            </span>
+                            <label className="text-sm sm:text-base font-medium text-slate-900 leading-snug">
+                              {question.text}
+                              {question.type === 'rating' && <span className="text-red-600 ml-1">*</span>}
+                            </label>
+                          </div>
+
+                          {question.type === 'rating' ? (
+                            <div className="pl-7 flex flex-wrap items-center gap-4">
+                              <div
+                                className="inline-flex items-center gap-1"
+                                onMouseLeave={() =>
+                                  setHoveredRatings((prev) => ({ ...prev, [question.id]: 0 }))
+                                }
+                              >
+                                {[1, 2, 3, 4, 5].map((starValue) => (
+                                  <button
+                                    key={starValue}
+                                    type="button"
+                                    onClick={() => {
+                                      setAnswers((prev) => ({ ...prev, [question.id]: starValue }));
+                                      setSubmitError(null);
+                                    }}
+                                    onMouseEnter={() =>
+                                      setHoveredRatings((prev) => ({ ...prev, [question.id]: starValue }))
+                                    }
+                                    aria-label={`Rate ${starValue} out of 5`}
+                                    className="p-1.5 rounded-md hover:bg-amber-50 cursor-pointer"
+                                  >
+                                    <Star
+                                      className={`w-6 h-6 transition-colors ${
+                                        starValue <= previewRating
+                                          ? 'fill-amber-500 text-amber-500'
+                                          : 'text-slate-300'
+                                      }`}
+                                    />
+                                  </button>
+                                ))}
+                              </div>
+                              <span className="text-xs font-medium text-slate-600">
+                                {previewRating > 0 ? (
+                                  <>
+                                    <span className="font-mono tabular-nums text-slate-900">
+                                      {previewRating}/5
+                                    </span>{' '}
+                                    · {RATING_LABELS[previewRating]}
+                                  </>
+                                ) : (
+                                  <span className="text-slate-400">Select rating</span>
+                                )}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="pl-7">
+                              <textarea
+                                rows={3}
+                                value={answers[question.id] || ''}
+                                onChange={(e) =>
+                                  setAnswers((prev) => ({ ...prev, [question.id]: e.target.value }))
+                                }
+                                placeholder="Write specific, constructive feedback (optional)..."
+                                className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    {submitError && (
+                      <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                        {submitError}
+                      </div>
+                    )}
+
+                    <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <p className="text-xs text-slate-500">
+                        Submitting as <span className="font-mono text-slate-700">{user.username}</span>. Reports stay anonymous.
+                      </p>
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <Send className="w-4 h-4" />
+                        <span>{submitting ? 'Submitting...' : 'Submit Feedback'}</span>
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
