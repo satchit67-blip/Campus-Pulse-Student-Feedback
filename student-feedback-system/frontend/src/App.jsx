@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { GraduationCap, LogOut } from 'lucide-react';
+import { ensureSeededStorage } from './localApi.js';
 import Login from './pages/Login.jsx';
 import StudentDashboard from './pages/StudentDashboard.jsx';
 import TeacherDashboard from './pages/TeacherDashboard.jsx';
@@ -8,6 +9,7 @@ import FormReport from './pages/FormReport.jsx';
 const STORAGE_KEY = 'campuspulse_user';
 
 function loadStoredUser() {
+  ensureSeededStorage();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     return raw ? JSON.parse(raw) : null;

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { GraduationCap, LogOut } from 'lucide-react';
-import { api, getAuthToken, setAuthToken } from './api';
+import { api, ensureSeededStorage, getAuthToken, setAuthToken } from './api';
 import type { UserProfile } from './api';
 import Login from './pages/Login';
 import StudentDashboard from './pages/StudentDashboard';
@@ -17,6 +17,7 @@ export default function App() {
 
   useEffect(() => {
     async function restoreSession() {
+      ensureSeededStorage();
       try {
         const stored = localStorage.getItem(STORAGE_KEY);
         if (!stored) {

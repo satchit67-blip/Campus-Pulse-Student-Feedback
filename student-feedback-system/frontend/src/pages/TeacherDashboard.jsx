@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import axios from 'axios';
 import { BarChart3, CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { localApi } from '../localApi.js';
 
 const DEFAULT_QUESTIONS = [
   { id: 'q1', text: 'Overall clarity and structured delivery', type: 'rating' },
@@ -26,7 +26,7 @@ export default function TeacherDashboard({ user, onViewReport }) {
     setLoading(true);
     setLoadError(null);
     try {
-      const response = await axios.get('/api/forms');
+      const response = await localApi.get('/forms');
       setForms(response.data.forms || []);
     } catch (err) {
       setLoadError(err.response?.data?.detail || 'Failed to load feedback forms.');
@@ -78,7 +78,7 @@ export default function TeacherDashboard({ user, onViewReport }) {
 
     setCreating(true);
     try {
-      const response = await axios.post('/api/forms', {
+      const response = await localApi.post('/forms', {
         title: title.trim(),
         category,
         description: description.trim(),

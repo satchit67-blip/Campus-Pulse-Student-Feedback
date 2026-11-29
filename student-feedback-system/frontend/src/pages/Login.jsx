@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import axios from 'axios';
 import { ArrowRight, GraduationCap, ShieldCheck, UserCheck } from 'lucide-react';
+import { localApi } from '../localApi.js';
 
 const ROLE_OPTIONS = [
   { value: 'student', label: 'Student', hint: 'Enter your USN (e.g. 1TD25CS268)' },
@@ -28,10 +28,10 @@ export default function Login({ onLoginSuccess }) {
     setError(null);
     setSubmitting(true);
     try {
-      const response = await axios.post('/api/login', payload);
+      const response = await localApi.post('/login', payload);
       onLoginSuccess(response.data.user, Boolean(response.data.auto_registered));
     } catch (err) {
-      setError(err.response?.data?.detail || 'Unable to sign in. Please verify the backend server is running.');
+      setError(err.response?.data?.detail || 'Unable to sign in. Please verify your details.');
     } finally {
       setSubmitting(false);
     }

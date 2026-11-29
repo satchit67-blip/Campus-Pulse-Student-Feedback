@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import axios from 'axios';
 import { CheckCircle2, ClipboardList, Send, Star } from 'lucide-react';
+import { localApi } from '../localApi.js';
 
 const CATEGORIES = ['All', 'Teacher', 'Course', 'Facility'];
 const RATING_LABELS = {
@@ -28,7 +28,7 @@ export default function StudentDashboard({ user }) {
     setLoading(true);
     setLoadError(null);
     try {
-      const response = await axios.get('/api/forms', {
+      const response = await localApi.get('/forms', {
         params: { student_usn: user.username },
       });
       const fetched = response.data.forms || [];
@@ -87,7 +87,7 @@ export default function StudentDashboard({ user }) {
 
     setSubmitting(true);
     try {
-      const response = await axios.post(`/api/forms/${selectedForm.id}/submit`, {
+      const response = await localApi.post(`/forms/${selectedForm.id}/submit`, {
         student_usn: user.username,
         answers,
       });

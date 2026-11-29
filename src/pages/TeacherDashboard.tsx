@@ -100,6 +100,7 @@ export default function TeacherDashboard({ user, onViewReport }: TeacherDashboar
         title: title.trim(),
         category,
         description: description.trim(),
+        created_by: user.username,
         questions: cleanedQuestions,
       });
       const createdForm: FeedbackForm = response.data.form;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
+import { localApi } from '../localApi.js';
 import {
   ArrowLeft,
   Loader2,
@@ -37,7 +37,7 @@ export default function FormReport({ formId, onBack }) {
       setAiSummary(null);
       setAiError(null);
       try {
-        const response = await axios.get(`/api/forms/${formId}/report`);
+        const response = await localApi.get(`/forms/${formId}/report`);
         if (active) setReport(response.data);
       } catch (err) {
         if (active) setError(err.response?.data?.detail || 'Unable to load analytics report.');
@@ -55,7 +55,7 @@ export default function FormReport({ formId, onBack }) {
     setAiLoading(true);
     setAiError(null);
     try {
-      const response = await axios.post(`/api/forms/${formId}/ai-summary`);
+      const response = await localApi.post(`/forms/${formId}/ai-summary`);
       setAiSummary(response.data.summary);
       setAiSource(response.data.source || 'gemini-2.5-flash');
     } catch (err) {
