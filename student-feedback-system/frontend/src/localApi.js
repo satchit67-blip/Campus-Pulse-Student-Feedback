@@ -7,20 +7,20 @@ const KEYS = {
 
 const SEED_USERS = [
   { id: 1, username: '1TD25CS268', name: 'Satchit S', role: 'student', created_at: '2026-08-01 09:00:00' },
-  { id: 2, username: '1BY25CS043', name: 'Anjali Yadav', role: 'student', created_at: '2026-08-01 09:05:00' },
+  { id: 2, username: '1BY25CS059', name: 'Ashish Kumar Tambre', role: 'student', created_at: '2026-08-01 09:05:00' },
   { id: 3, username: '1BY25CS102', name: 'Rohan Kulkarni', role: 'student', created_at: '2026-08-01 09:10:00' },
   { id: 4, username: '1BY25CS115', name: 'Meera Nair', role: 'student', created_at: '2026-08-01 09:15:00' },
-  { id: 5, username: 'prof_sharma', name: 'Prof. Arvind Sharma', role: 'teacher', created_at: '2026-08-01 09:20:00' },
-  { id: 6, username: 'admin_bmsit', name: 'Dr. Kavitha Rao', role: 'admin', created_at: '2026-08-01 09:25:00' },
+  { id: 5, username: 'dr_shanthi', name: 'Dr. Shanthi D L', role: 'teacher', created_at: '2026-08-01 09:20:00' },
+  { id: 6, username: 'admin_bmsit', name: 'Dr. Narasimha Murthy M S', role: 'admin', created_at: '2026-08-01 09:25:00' },
 ];
 
 const SEED_FORMS = [
   {
     id: 1,
-    title: 'Operating Systems - BCS303',
+    title: 'DSA Faculty Evaluation - Dr. Shanthi D L',
     category: 'Teacher',
-    description: 'End-of-module faculty teaching evaluation for Prof. Arvind Sharma (3rd Semester CSE).',
-    created_by: 'prof_sharma',
+    description: 'End-of-module faculty teaching evaluation for Dr. Shanthi D L — Data Structures & Algorithms (BCS304, 3rd Semester CSE).',
+    created_by: 'dr_shanthi',
     created_at: '2026-10-12 10:00:00',
     questions: [
       { id: 'q1', text: 'Clarity of lectures and conceptual explanations', type: 'rating' },
@@ -66,14 +66,14 @@ const SEED_RESPONSES = [
   {
     id: 1,
     form_id: 1,
-    student_usn: '1BY25CS043',
+    student_usn: '1BY25CS059',
     submitted_at: '2026-11-10 10:12:00',
     answers: {
       q1: 5,
       q2: 5,
       q3: 4,
       q4: 5,
-      q5: 'Prof. Sharma explains CPU scheduling and Banker algorithm with crisp step-by-step traces. Sharing solved numericals before IA-2 would help even more.',
+      q5: 'Dr. Shanthi D L explains trees, graphs, and recursion with crisp step-by-step traces. Sharing solved dry-run problems before IA-2 would help even more.',
     },
   },
   {
@@ -118,7 +118,7 @@ const SEED_RESPONSES = [
   {
     id: 5,
     form_id: 2,
-    student_usn: '1BY25CS043',
+    student_usn: '1BY25CS059',
     submitted_at: '2026-11-14 11:20:00',
     answers: {
       q1: 5,
@@ -144,7 +144,7 @@ const SEED_RESPONSES = [
   {
     id: 7,
     form_id: 3,
-    student_usn: '1BY25CS043',
+    student_usn: '1BY25CS059',
     submitted_at: '2026-11-16 13:15:00',
     answers: {
       q1: 4,
@@ -377,7 +377,7 @@ export const localApi = {
         title,
         category,
         description,
-        created_by: String(body.created_by || 'prof_sharma'),
+        created_by: String(body.created_by || 'dr_shanthi'),
         questions,
         created_at: nowTimestamp(),
       };

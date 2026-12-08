@@ -9,21 +9,30 @@ interface LoginProps {
 
 const ROLE_OPTIONS: Array<{ value: UserRole; label: string; hint: string }> = [
   { value: 'student', label: 'Student', hint: 'Enter your USN (e.g. 1TD25CS268)' },
-  { value: 'teacher', label: 'Teacher', hint: 'Enter faculty username (e.g. prof_sharma)' },
+  { value: 'teacher', label: 'Teacher', hint: 'Enter faculty username (e.g. dr_shanthi)' },
   { value: 'admin', label: 'Admin', hint: 'Enter admin username (e.g. admin_bmsit)' },
 ];
 
-const QUICK_ACCOUNTS: Array<{ username: string; name: string; role: UserRole; note: string }> = [
-  { username: '1TD25CS268', name: 'Satchit S', role: 'student', note: 'Student · 1TD25CS268' },
-  { username: '1BY25CS043', name: 'Anjali Yadav', role: 'student', note: 'Student · 1BY25CS043' },
-  { username: 'prof_sharma', name: 'Prof. Arvind Sharma', role: 'teacher', note: 'Faculty · OS BCS303' },
-  { username: 'admin_bmsit', name: 'Dr. Kavitha Rao', role: 'admin', note: 'Administrator' },
+const DEPARTMENTS = ['CSE', 'ISE', 'ECE', 'AIML', 'ME', 'Civil', 'Administration'];
+
+const QUICK_ACCOUNTS: Array<{
+  username: string;
+  name: string;
+  role: UserRole;
+  department: string;
+  note: string;
+}> = [
+  { username: '1TD25CS268', name: 'Satchit S', role: 'student', department: 'CSE', note: 'Student · CSE · 1TD25CS268' },
+  { username: '1BY25CS059', name: 'Ashish Kumar Tambre', role: 'student', department: 'CSE', note: 'Student · CSE · 1BY25CS059' },
+  { username: 'dr_shanthi', name: 'Dr. Shanthi D L', role: 'teacher', department: 'CSE', note: 'Faculty · DSA BCS304' },
+  { username: 'admin_bmsit', name: 'Dr. Narasimha Murthy M S', role: 'admin', department: 'Administration', note: 'Administrator' },
 ];
 
 export default function Login({ onLoginSuccess }: LoginProps) {
   const [role, setRole] = useState<UserRole>('student');
   const [username, setUsername] = useState('');
   const [fullName, setFullName] = useState('');
+  const [department, setDepartment] = useState('CSE');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [imageError, setImageError] = useState(false);
@@ -46,6 +55,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
         username: trimmed,
         name: fullName.trim() || undefined,
         role,
+        department,
       });
       const { user, token, auto_registered } = response.data;
       setAuthToken(token);
@@ -57,17 +67,24 @@ export default function Login({ onLoginSuccess }: LoginProps) {
     }
   };
 
-  const handleQuickFill = async (account: { username: string; name: string; role: UserRole }) => {
+  const handleQuickFill = async (account: {
+    username: string;
+    name: string;
+    role: UserRole;
+    department: string;
+  }) => {
     setError(null);
     setRole(account.role);
     setUsername(account.username);
     setFullName(account.name);
+    setDepartment(account.department);
     setSubmitting(true);
     try {
       const response = await api.post('/login', {
         username: account.username,
         name: account.name,
         role: account.role,
+        department: account.department,
       });
       const { user, token, auto_registered } = response.data;
       setAuthToken(token);
@@ -208,19 +225,39 @@ export default function Login({ onLoginSuccess }: LoginProps) {
               />
             </div>
 
-            {/* Optional Full Name for New Auto-Registrations */}
-            <div className="space-y-1.5">
-              <label htmlFor="campuspulse-fullname" className="block text-sm font-medium text-slate-700">
-                Full Name <span className="font-normal text-slate-400">(optional for existing accounts)</span>
-              </label>
-              <input
-                id="campuspulse-fullname"
-                type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder={role === 'student' ? 'e.g. Aarav Mehta' : 'e.g. Prof. Meenakshi'}
-                className="w-full h-11 px-3.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-colors"
-              />
+            {/* Optional Full Name & Department for New Auto-Registrations */}
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+              <div className="sm:col-span-7 space-y-1.5">
+                <label htmlFor="campuspulse-fullname" className="block text-sm font-medium text-slate-700">
+                  Full Name <span className="font-normal text-slate-400">(new users)</span>
+                </label>
+                <input
+                  id="campuspulse-fullname"
+                  type="text"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder={role === 'student' ? 'e.g. Aarav Mehta' : 'e.g. Prof. Meenakshi'}
+                  className="w-full h-11 px-3.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-colors"
+                />
+              </div>
+
+              <div className="sm:col-span-5 space-y-1.5">
+                <label htmlFor="campuspulse-dept" className="block text-sm font-medium text-slate-700">
+                  Department
+                </label>
+                <select
+                  id="campuspulse-dept"
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  className="w-full h-11 px-3 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-colors"
+                >
+                  {DEPARTMENTS.map((dept) => (
+                    <option key={dept} value={dept}>
+                      {dept}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             {error && (

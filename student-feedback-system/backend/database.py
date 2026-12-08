@@ -65,11 +65,11 @@ def _seed_data(conn: sqlite3.Connection) -> None:
     if user_count == 0:
         seed_users = [
             ("1TD25CS268", "Satchit S", "student"),
-            ("1BY25CS043", "Anjali Yadav", "student"),
+            ("1BY25CS059", "Ashish Kumar Tambre", "student"),
             ("1BY25CS102", "Rohan Kulkarni", "student"),
             ("1BY25CS115", "Meera Nair", "student"),
-            ("prof_sharma", "Prof. Arvind Sharma", "teacher"),
-            ("admin_bmsit", "Dr. Kavitha Rao", "admin"),
+            ("dr_shanthi", "Dr. Shanthi D L", "teacher"),
+            ("admin_bmsit", "Dr. Narasimha Murthy M S", "admin"),
         ]
         conn.executemany(
             "INSERT OR IGNORE INTO users (username, name, role) VALUES (?, ?, ?)",
@@ -107,10 +107,10 @@ def _seed_data(conn: sqlite3.Connection) -> None:
         cur.execute(
             "INSERT INTO forms (title, category, description, created_by, questions_json) VALUES (?, ?, ?, ?, ?)",
             (
-                "Operating Systems - BCS303",
+                "DSA Faculty Evaluation - Dr. Shanthi D L",
                 "Teacher",
-                "End-of-module faculty teaching evaluation for Prof. Arvind Sharma (3rd Semester CSE).",
-                "prof_sharma",
+                "End-of-module faculty teaching evaluation for Dr. Shanthi D L — Data Structures & Algorithms (BCS304, 3rd Semester CSE).",
+                "dr_shanthi",
                 json.dumps(form_1_questions),
             ),
         )
@@ -144,13 +144,13 @@ def _seed_data(conn: sqlite3.Connection) -> None:
             # Form 1: Operating Systems - BCS303
             (
                 form_1_id,
-                "1BY25CS043",
+                "1BY25CS059",
                 {
                     "q1": 5,
                     "q2": 5,
                     "q3": 4,
                     "q4": 5,
-                    "q5": "Prof. Sharma explains CPU scheduling and Banker algorithm with crisp step-by-step traces. Sharing solved numericals before IA-2 would help even more.",
+                    "q5": "Dr. Shanthi D L explains trees, graphs, and recursion with crisp step-by-step traces. Sharing solved dry-run problems before IA-2 would help even more.",
                 },
             ),
             (
@@ -189,7 +189,7 @@ def _seed_data(conn: sqlite3.Connection) -> None:
             ),
             (
                 form_2_id,
-                "1BY25CS043",
+                "1BY25CS059",
                 {
                     "q1": 5,
                     "q2": 5,
@@ -212,7 +212,7 @@ def _seed_data(conn: sqlite3.Connection) -> None:
             # Form 3: BMSIT Main Food Court
             (
                 form_3_id,
-                "1BY25CS043",
+                "1BY25CS059",
                 {
                     "q1": 4,
                     "q2": 4,

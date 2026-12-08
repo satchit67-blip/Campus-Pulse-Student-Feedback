@@ -1,3 +1,5 @@
+import axios from 'axios';
+
 export type UserRole = 'student' | 'teacher' | 'admin';
 export type FormCategory = 'Teacher' | 'Course' | 'Facility';
 
@@ -6,6 +8,7 @@ export interface UserProfile {
   username: string;
   name: string;
   role: UserRole;
+  department: string;
   created_at?: string;
 }
 
@@ -40,6 +43,7 @@ export interface CommentItem {
   id: string;
   question_text: string;
   comment: string;
+  department?: string;
   submitted_at: string;
 }
 
@@ -64,6 +68,52 @@ export interface AiSummaryData {
   actionable_recommendation: string;
 }
 
+export interface SubmissionRow {
+  id: number;
+  form_id: number;
+  form_title: string;
+  category: FormCategory;
+  student_usn: string;
+  department: string;
+  avg_rating: number;
+  comment_preview: string;
+  submitted_at: string;
+}
+
+export interface OverviewStats {
+  total_submissions: number;
+  total_forms: number;
+  total_users: number;
+  overall_mean_rating: number;
+  most_popular_form: {
+    id: number;
+    title: string;
+    category: string;
+    total: number;
+  } | null;
+  department_summary: Array<{
+    department: string;
+    total: number;
+    avg_rating: number;
+  }>;
+  category_summary: Array<{
+    category: string;
+    form_count: number;
+    submission_count: number;
+  }>;
+}
+
+export interface DatabaseInspectData {
+  database_file: string;
+  engine: string;
+  tables: {
+    users: Array<Record<string, unknown>>;
+    forms: Array<Record<string, unknown>>;
+    responses: Array<Record<string, unknown>>;
+    sqlite_sequence: Array<{ name: string; seq: number }>;
+  };
+}
+
 interface StoredForm {
   id: number;
   title: string;
@@ -78,6 +128,7 @@ interface StoredResponse {
   id: number;
   form_id: number;
   student_usn: string;
+  department: string;
   answers: Record<string, number | string>;
   submitted_at: string;
 }
@@ -100,26 +151,27 @@ const KEYS = {
 } as const;
 
 const SEED_USERS: UserProfile[] = [
-  { id: 1, username: '1TD25CS268', name: 'Satchit S', role: 'student', created_at: '2026-08-01 09:00:00' },
-  { id: 2, username: '1BY25CS043', name: 'Anjali Yadav', role: 'student', created_at: '2026-08-01 09:05:00' },
-  { id: 3, username: '1BY25CS102', name: 'Rohan Kulkarni', role: 'student', created_at: '2026-08-01 09:10:00' },
-  { id: 4, username: '1BY25CS115', name: 'Meera Nair', role: 'student', created_at: '2026-08-01 09:15:00' },
-  { id: 5, username: 'prof_sharma', name: 'Prof. Arvind Sharma', role: 'teacher', created_at: '2026-08-01 09:20:00' },
-  { id: 6, username: 'admin_bmsit', name: 'Dr. Kavitha Rao', role: 'admin', created_at: '2026-08-01 09:25:00' },
+  { id: 1, username: '1TD25CS268', name: 'Satchit S', role: 'student', department: 'CSE', created_at: '2026-08-01 09:00:00' },
+  { id: 2, username: '1BY25CS059', name: 'Ashish Kumar Tambre', role: 'student', department: 'CSE', created_at: '2026-08-01 09:05:00' },
+  { id: 3, username: '1BY25CS102', name: 'Rohan Kulkarni', role: 'student', department: 'ISE', created_at: '2026-08-01 09:10:00' },
+  { id: 4, username: '1BY25CS115', name: 'Meera Nair', role: 'student', department: 'ECE', created_at: '2026-08-01 09:15:00' },
+  { id: 5, username: '1BY25AI021', name: 'Karthik Rao', role: 'student', department: 'AIML', created_at: '2026-08-01 09:18:00' },
+  { id: 6, username: 'dr_shanthi', name: 'Dr. Shanthi D L', role: 'teacher', department: 'CSE', created_at: '2026-08-01 09:20:00' },
+  { id: 7, username: 'admin_bmsit', name: 'Dr. Narasimha Murthy M S', role: 'admin', department: 'Administration', created_at: '2026-08-01 09:25:00' },
 ];
 
 const SEED_FORMS: StoredForm[] = [
   {
     id: 1,
-    title: 'Operating Systems - BCS303',
+    title: 'DSA Faculty Evaluation - Dr. Shanthi D L',
     category: 'Teacher',
-    description: 'End-of-module faculty teaching evaluation for Prof. Arvind Sharma (3rd Semester CSE).',
-    created_by: 'prof_sharma',
+    description: 'End-of-module faculty teaching evaluation for Dr. Shanthi D L — Data Structures & Algorithms (BCS304, 3rd Semester CSE).',
+    created_by: 'dr_shanthi',
     created_at: '2026-10-12 10:00:00',
     questions: [
-      { id: 'q1', text: 'Clarity of lectures and conceptual explanations', type: 'rating' },
-      { id: 'q2', text: 'Coverage of process scheduling, deadlocks, and memory management', type: 'rating' },
-      { id: 'q3', text: 'Alignment between classroom theory and Unix/C lab sessions', type: 'rating' },
+      { id: 'q1', text: 'Clarity of DSA lectures and conceptual explanations', type: 'rating' },
+      { id: 'q2', text: 'Coverage of trees, graphs, sorting, hashing, and complexity analysis', type: 'rating' },
+      { id: 'q3', text: 'Alignment between classroom theory and DSA C/C++ lab sessions', type: 'rating' },
       { id: 'q4', text: 'Availability and responsiveness for doubt resolution', type: 'rating' },
       { id: 'q5', text: 'What worked well and what should be improved in this class?', type: 'text' },
     ],
@@ -157,51 +209,67 @@ const SEED_FORMS: StoredForm[] = [
 ];
 
 const SEED_RESPONSES: StoredResponse[] = [
-  // Form 1: Operating Systems - BCS303 (left open for 1TD25CS268 to submit interactively)
   {
     id: 1,
     form_id: 1,
-    student_usn: '1BY25CS043',
+    student_usn: '1BY25CS059',
+    department: 'CSE',
     submitted_at: '2026-11-10 10:12:00',
     answers: {
       q1: 5,
       q2: 5,
       q3: 4,
       q4: 5,
-      q5: 'Prof. Sharma explains CPU scheduling and Banker algorithm with crisp step-by-step traces. Sharing solved numericals before IA-2 would help even more.',
+      q5: 'Dr. Shanthi D L explains trees, graphs, and recursion with crisp step-by-step traces. Sharing solved dry-run problems before IA-2 would help even more.',
     },
   },
   {
     id: 2,
     form_id: 1,
     student_usn: '1BY25CS102',
+    department: 'ISE',
     submitted_at: '2026-11-11 14:22:00',
     answers: {
       q1: 4,
       q2: 4,
       q3: 3,
       q4: 4,
-      q5: 'Theory classes are structured and clear, though the Linux pthreads lab felt rushed toward the end of the semester.',
+      q5: 'DSA theory classes are structured and clear, though the C/C++ graph traversal lab felt slightly rushed toward the end of the module.',
     },
   },
   {
     id: 3,
     form_id: 1,
     student_usn: '1BY25CS115',
+    department: 'ECE',
     submitted_at: '2026-11-12 16:40:00',
     answers: {
       q1: 5,
       q2: 4,
       q3: 4,
       q4: 5,
-      q5: 'Very approachable during office hours. Adding one dedicated recap session on virtual memory page replacement would make exam prep smoother.',
+      q5: 'Very approachable during office hours. Adding one dedicated recap session on AVL tree rotations and hashing would make exam prep smoother.',
     },
   },
-  // Form 2: Data Structures & Applications - BCS304 (includes 1TD25CS268 to demonstrate duplicate prevention)
   {
     id: 4,
+    form_id: 1,
+    student_usn: '1BY25AI021',
+    department: 'AIML',
+    submitted_at: '2026-11-12 18:05:00',
+    answers: {
+      q1: 5,
+      q2: 4,
+      q3: 4,
+      q4: 4,
+      q5: 'Hands-on recursion and binary tree demos clarified pointer manipulation immediately. Uploading lab starter C files a day early would save setup time.',
+    },
+  },
+  {
+    id: 5,
     form_id: 2,
     student_usn: '1TD25CS268',
+    department: 'CSE',
     submitted_at: '2026-11-13 09:45:00',
     answers: {
       q1: 5,
@@ -212,9 +280,10 @@ const SEED_RESPONSES: StoredResponse[] = [
     },
   },
   {
-    id: 5,
+    id: 6,
     form_id: 2,
-    student_usn: '1BY25CS043',
+    student_usn: '1BY25CS059',
+    department: 'CSE',
     submitted_at: '2026-11-14 11:20:00',
     answers: {
       q1: 5,
@@ -225,9 +294,10 @@ const SEED_RESPONSES: StoredResponse[] = [
     },
   },
   {
-    id: 6,
+    id: 7,
     form_id: 2,
     student_usn: '1BY25CS102',
+    department: 'ISE',
     submitted_at: '2026-11-15 15:05:00',
     answers: {
       q1: 4,
@@ -237,11 +307,11 @@ const SEED_RESPONSES: StoredResponse[] = [
       q5: 'Strong problem sets overall, but assignment deadlines clustered right before internals. Spreading submissions weekly would improve code quality.',
     },
   },
-  // Form 3: BMSIT Main Food Court (left open for 1TD25CS268 to submit interactively)
   {
-    id: 7,
+    id: 8,
     form_id: 3,
-    student_usn: '1BY25CS043',
+    student_usn: '1BY25CS059',
+    department: 'CSE',
     submitted_at: '2026-11-16 13:15:00',
     answers: {
       q1: 4,
@@ -252,9 +322,10 @@ const SEED_RESPONSES: StoredResponse[] = [
     },
   },
   {
-    id: 8,
+    id: 9,
     form_id: 3,
     student_usn: '1BY25CS102',
+    department: 'ISE',
     submitted_at: '2026-11-17 13:45:00',
     answers: {
       q1: 4,
@@ -265,9 +336,10 @@ const SEED_RESPONSES: StoredResponse[] = [
     },
   },
   {
-    id: 9,
+    id: 10,
     form_id: 3,
     student_usn: '1BY25CS115',
+    department: 'ECE',
     submitted_at: '2026-11-18 17:10:00',
     answers: {
       q1: 5,
@@ -280,6 +352,22 @@ const SEED_RESPONSES: StoredResponse[] = [
 ];
 
 let inMemoryAuthToken: string | null = null;
+let backendMode: 'unknown' | 'sqlite-api' | 'local-storage' = 'unknown';
+
+const http = axios.create({
+  baseURL: '/api',
+  timeout: 15000,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+http.interceptors.request.use((config) => {
+  if (inMemoryAuthToken) {
+    config.headers.Authorization = `Bearer ${inMemoryAuthToken}`;
+  }
+  return config;
+});
 
 export function setAuthToken(token: string | null): void {
   inMemoryAuthToken = token;
@@ -287,6 +375,25 @@ export function setAuthToken(token: string | null): void {
 
 export function getAuthToken(): string | null {
   return inMemoryAuthToken;
+}
+
+export function getStorageBackendMode(): 'sqlite-api' | 'local-storage' {
+  return backendMode === 'sqlite-api' ? 'sqlite-api' : 'local-storage';
+}
+
+async function detectBackendMode(): Promise<'sqlite-api' | 'local-storage'> {
+  if (backendMode !== 'unknown') return backendMode;
+  try {
+    const res = await http.get('/health', { timeout: 2500 });
+    if (res.data?.status === 'ok') {
+      backendMode = 'sqlite-api';
+      return backendMode;
+    }
+  } catch {
+    // Static hosting (e.g., Vercel) where /api/* is unavailable -> fall back cleanly to localStorage
+  }
+  backendMode = 'local-storage';
+  return backendMode;
 }
 
 function createApiError(status: number, detail: string): LocalApiError {
@@ -330,9 +437,67 @@ function writeCollection<T>(key: string, data: T[]): void {
 }
 
 export function ensureSeededStorage(): void {
-  readCollection<UserProfile>(KEYS.USERS, SEED_USERS);
-  readCollection<StoredForm>(KEYS.FORMS, SEED_FORMS);
-  readCollection<StoredResponse>(KEYS.RESPONSES, SEED_RESPONSES);
+  const users = readCollection<UserProfile>(KEYS.USERS, SEED_USERS);
+  let usersChanged = false;
+  for (const u of users) {
+    if (u.username === '1BY25CS043') {
+      u.username = '1BY25CS059';
+      u.name = 'Ashish Kumar Tambre';
+      usersChanged = true;
+    } else if (u.username === 'prof_sharma') {
+      u.username = 'dr_shanthi';
+      u.name = 'Dr. Shanthi D L';
+      usersChanged = true;
+    } else if (u.username === 'admin_bmsit' && u.name !== 'Dr. Narasimha Murthy M S') {
+      u.name = 'Dr. Narasimha Murthy M S';
+      usersChanged = true;
+    }
+  }
+  if (usersChanged) writeCollection(KEYS.USERS, users);
+
+  const forms = readCollection<StoredForm>(KEYS.FORMS, SEED_FORMS);
+  let formsChanged = false;
+  for (const f of forms) {
+    if (f.created_by === 'prof_sharma' || f.title === 'Operating Systems - BCS303') {
+      f.title = 'DSA Faculty Evaluation - Dr. Shanthi D L';
+      f.description = 'End-of-module faculty teaching evaluation for Dr. Shanthi D L — Data Structures & Algorithms (BCS304, 3rd Semester CSE).';
+      f.created_by = 'dr_shanthi';
+      f.questions = SEED_FORMS[0].questions;
+      formsChanged = true;
+    }
+  }
+  if (formsChanged) writeCollection(KEYS.FORMS, forms);
+
+  const responses = readCollection<StoredResponse>(KEYS.RESPONSES, SEED_RESPONSES);
+  let respChanged = false;
+  for (const r of responses) {
+    if (r.student_usn === '1BY25CS043') {
+      r.student_usn = '1BY25CS059';
+      respChanged = true;
+    }
+    if (typeof r.answers?.q5 === 'string' && r.answers.q5.includes('Prof. Sharma')) {
+      r.answers.q5 = 'Dr. Shanthi D L explains trees, graphs, and recursion with crisp step-by-step traces. Sharing solved dry-run problems before IA-2 would help even more.';
+      respChanged = true;
+    }
+  }
+  if (respChanged) writeCollection(KEYS.RESPONSES, responses);
+
+  try {
+    const activeRaw = localStorage.getItem(KEYS.ACTIVE_USER);
+    if (activeRaw) {
+      const active = JSON.parse(activeRaw) as UserProfile;
+      if (active.username === 'prof_sharma') {
+        active.username = 'dr_shanthi';
+        active.name = 'Dr. Shanthi D L';
+        localStorage.setItem(KEYS.ACTIVE_USER, JSON.stringify(active));
+      } else if (active.username === 'admin_bmsit' && active.name !== 'Dr. Narasimha Murthy M S') {
+        active.name = 'Dr. Narasimha Murthy M S';
+        localStorage.setItem(KEYS.ACTIVE_USER, JSON.stringify(active));
+      }
+    }
+  } catch {
+    // ignore
+  }
 }
 
 function getCurrentStoredUser(): UserProfile | null {
@@ -344,11 +509,27 @@ function getCurrentStoredUser(): UserProfile | null {
   }
 }
 
-function handleLogin(body: Record<string, unknown>) {
+function extractMeanFromAnswers(answers: Record<string, number | string>): { mean: number; comment: string } {
+  const nums: number[] = [];
+  let comment = '';
+  for (const val of Object.values(answers)) {
+    if (typeof val === 'number' && val >= 1 && val <= 5) {
+      nums.push(val);
+    } else if (typeof val === 'string' && val.trim() && !comment) {
+      comment = val.trim();
+    }
+  }
+  const mean =
+    nums.length > 0 ? Number((nums.reduce((s, n) => s + n, 0) / nums.length).toFixed(2)) : 0;
+  return { mean, comment };
+}
+
+function handleLocalLogin(body: Record<string, unknown>) {
   ensureSeededStorage();
   const rawUsername = typeof body.username === 'string' ? body.username.trim() : '';
   const rawName = typeof body.name === 'string' ? body.name.trim() : '';
   const rawRole = typeof body.role === 'string' ? body.role.trim().toLowerCase() : 'student';
+  const rawDept = typeof body.department === 'string' ? body.department.trim() : '';
 
   if (!rawUsername || rawUsername.length < 3 || rawUsername.length > 40) {
     throw createApiError(400, 'Please enter a valid USN or username (3–40 characters).');
@@ -367,6 +548,7 @@ function handleLogin(body: Record<string, unknown>) {
         username: existing.username,
         name: existing.name,
         role: existing.role,
+        department: existing.department || 'CSE',
       },
       token: `local-session-${existing.username}`,
       auto_registered: false,
@@ -376,6 +558,7 @@ function handleLogin(body: Record<string, unknown>) {
   const role = rawRole as UserRole;
   const normalizedUsername = role === 'student' ? rawUsername.toUpperCase() : rawUsername;
   const displayName = rawName || normalizedUsername;
+  const department = rawDept || (role === 'admin' ? 'Administration' : 'CSE');
   const nextId = users.reduce((max, u) => Math.max(max, u.id), 0) + 1;
 
   const created: UserProfile = {
@@ -383,6 +566,7 @@ function handleLogin(body: Record<string, unknown>) {
     username: normalizedUsername,
     name: displayName,
     role,
+    department,
     created_at: nowTimestamp(),
   };
 
@@ -390,18 +574,13 @@ function handleLogin(body: Record<string, unknown>) {
   writeCollection(KEYS.USERS, users);
 
   return {
-    user: {
-      id: created.id,
-      username: created.username,
-      name: created.name,
-      role: created.role,
-    },
+    user: created,
     token: `local-session-${created.username}`,
     auto_registered: true,
   };
 }
 
-function handleGetForms(params?: Record<string, unknown>) {
+function handleLocalGetForms(params?: Record<string, unknown>) {
   ensureSeededStorage();
   const forms = readCollection<StoredForm>(KEYS.FORMS, SEED_FORMS);
   const responses = readCollection<StoredResponse>(KEYS.RESPONSES, SEED_RESPONSES);
@@ -414,8 +593,7 @@ function handleGetForms(params?: Record<string, unknown>) {
     .map((f) => {
       const formResponses = responses.filter((r) => r.form_id === f.id);
       const hasSubmitted = Boolean(
-        studentUsn &&
-          formResponses.some((r) => r.student_usn.toLowerCase() === studentUsn)
+        studentUsn && formResponses.some((r) => r.student_usn.toLowerCase() === studentUsn)
       );
       return {
         ...f,
@@ -427,7 +605,143 @@ function handleGetForms(params?: Record<string, unknown>) {
   return { forms: enriched };
 }
 
-function handleCreateForm(body: Record<string, unknown>) {
+function handleLocalOverview(): OverviewStats {
+  ensureSeededStorage();
+  const users = readCollection<UserProfile>(KEYS.USERS, SEED_USERS);
+  const forms = readCollection<StoredForm>(KEYS.FORMS, SEED_FORMS);
+  const responses = readCollection<StoredResponse>(KEYS.RESPONSES, SEED_RESPONSES);
+
+  const countsByForm = new Map<number, number>();
+  const deptCounts = new Map<string, number>();
+  const deptRatings = new Map<string, number[]>();
+  const allRatings: number[] = [];
+
+  for (const r of responses) {
+    countsByForm.set(r.form_id, (countsByForm.get(r.form_id) || 0) + 1);
+    const dept = r.department || 'CSE';
+    deptCounts.set(dept, (deptCounts.get(dept) || 0) + 1);
+    const { mean } = extractMeanFromAnswers(r.answers);
+    if (mean > 0) {
+      allRatings.push(mean);
+      const list = deptRatings.get(dept) || [];
+      list.push(mean);
+      deptRatings.set(dept, list);
+    }
+  }
+
+  let mostPopular: OverviewStats['most_popular_form'] = null;
+  for (const f of forms) {
+    const total = countsByForm.get(f.id) || 0;
+    if (total > 0 && (!mostPopular || total > mostPopular.total)) {
+      mostPopular = { id: f.id, title: f.title, category: f.category, total };
+    }
+  }
+
+  const department_summary = Array.from(deptCounts.entries())
+    .map(([department, total]) => {
+      const scores = deptRatings.get(department) || [];
+      const avg =
+        scores.length > 0
+          ? Number((scores.reduce((s, n) => s + n, 0) / scores.length).toFixed(2))
+          : 0;
+      return { department, total, avg_rating: avg };
+    })
+    .sort((a, b) => b.total - a.total || a.department.localeCompare(b.department));
+
+  const categoryMap = new Map<string, { form_count: number; submission_count: number }>();
+  for (const f of forms) {
+    const entry = categoryMap.get(f.category) || { form_count: 0, submission_count: 0 };
+    entry.form_count += 1;
+    entry.submission_count += countsByForm.get(f.id) || 0;
+    categoryMap.set(f.category, entry);
+  }
+
+  const category_summary = Array.from(categoryMap.entries())
+    .map(([category, vals]) => ({ category, ...vals }))
+    .sort((a, b) => b.submission_count - a.submission_count);
+
+  const overall_mean_rating =
+    allRatings.length > 0
+      ? Number((allRatings.reduce((s, n) => s + n, 0) / allRatings.length).toFixed(2))
+      : 0;
+
+  return {
+    total_submissions: responses.length,
+    total_forms: forms.length,
+    total_users: users.length,
+    overall_mean_rating,
+    most_popular_form: mostPopular,
+    department_summary,
+    category_summary,
+  };
+}
+
+function handleLocalSubmissions(): { submissions: SubmissionRow[] } {
+  ensureSeededStorage();
+  const forms = readCollection<StoredForm>(KEYS.FORMS, SEED_FORMS);
+  const responses = readCollection<StoredResponse>(KEYS.RESPONSES, SEED_RESPONSES);
+  const formById = new Map(forms.map((f) => [f.id, f]));
+
+  const submissions: SubmissionRow[] = [...responses]
+    .sort((a, b) => b.id - a.id)
+    .map((r) => {
+      const form = formById.get(r.form_id);
+      const { mean, comment } = extractMeanFromAnswers(r.answers);
+      return {
+        id: r.id,
+        form_id: r.form_id,
+        form_title: form?.title || `Form #${r.form_id}`,
+        category: form?.category || 'Course',
+        student_usn: r.student_usn,
+        department: r.department || 'CSE',
+        avg_rating: mean,
+        comment_preview: comment,
+        submitted_at: r.submitted_at,
+      };
+    });
+
+  return { submissions };
+}
+
+function handleLocalInspect(): DatabaseInspectData {
+  ensureSeededStorage();
+  const users = readCollection<UserProfile>(KEYS.USERS, SEED_USERS);
+  const forms = readCollection<StoredForm>(KEYS.FORMS, SEED_FORMS);
+  const responses = readCollection<StoredResponse>(KEYS.RESPONSES, SEED_RESPONSES);
+  const formTitleMap = new Map(forms.map((f) => [f.id, f.title]));
+
+  return {
+    database_file: 'feedback.db (localStorage mirror)',
+    engine: 'Browser localStorage Fallback (Static Deploy Mode)',
+    tables: {
+      users: users.map((u) => ({ ...u })),
+      forms: forms.map((f) => ({
+        id: f.id,
+        title: f.title,
+        category: f.category,
+        created_by: f.created_by,
+        created_at: f.created_at,
+        response_count: responses.filter((r) => r.form_id === f.id).length,
+      })),
+      responses: responses.map((r) => ({
+        id: r.id,
+        form_id: r.form_id,
+        form_title: formTitleMap.get(r.form_id) || `Form #${r.form_id}`,
+        student_usn: r.student_usn,
+        department: r.department || 'CSE',
+        answers_json: JSON.stringify(r.answers),
+        submitted_at: r.submitted_at,
+      })),
+      sqlite_sequence: [
+        { name: 'users', seq: users.reduce((m, u) => Math.max(m, u.id), 0) },
+        { name: 'forms', seq: forms.reduce((m, f) => Math.max(m, f.id), 0) },
+        { name: 'responses', seq: responses.reduce((m, r) => Math.max(m, r.id), 0) },
+      ],
+    },
+  };
+}
+
+function handleLocalCreateForm(body: Record<string, unknown>) {
   ensureSeededStorage();
   const title = typeof body.title === 'string' ? body.title.trim() : '';
   const category = typeof body.category === 'string' ? body.category.trim() : '';
@@ -437,7 +751,7 @@ function handleCreateForm(body: Record<string, unknown>) {
   const createdBy =
     (typeof body.created_by === 'string' && body.created_by.trim()) ||
     activeUser?.username ||
-    'prof_sharma';
+    'dr_shanthi';
 
   if (!title || title.length < 3 || title.length > 140) {
     throw createApiError(400, 'Form title must be between 3 and 140 characters.');
@@ -489,7 +803,7 @@ function handleCreateForm(body: Record<string, unknown>) {
   };
 }
 
-function handleSubmitFeedback(formId: number, body: Record<string, unknown>) {
+function handleLocalSubmitFeedback(formId: number, body: Record<string, unknown>) {
   ensureSeededStorage();
   if (!Number.isInteger(formId) || formId <= 0) {
     throw createApiError(400, 'Invalid form ID.');
@@ -511,6 +825,10 @@ function handleSubmitFeedback(formId: number, body: Record<string, unknown>) {
     throw createApiError(401, 'Please sign in as a student before submitting feedback.');
   }
   const studentUsn = rawUsn.toUpperCase();
+  const department =
+    (typeof body.department === 'string' && body.department.trim()) ||
+    activeUser?.department ||
+    'CSE';
 
   const responses = readCollection<StoredResponse>(KEYS.RESPONSES, SEED_RESPONSES);
   const duplicate = responses.find(
@@ -552,6 +870,7 @@ function handleSubmitFeedback(formId: number, body: Record<string, unknown>) {
     id: nextId,
     form_id: formId,
     student_usn: studentUsn,
+    department,
     answers: cleanAnswers,
     submitted_at: nowTimestamp(),
   });
@@ -561,10 +880,11 @@ function handleSubmitFeedback(formId: number, body: Record<string, unknown>) {
     message: 'Your feedback has been recorded anonymously.',
     form_id: formId,
     student_usn: studentUsn,
+    department,
   };
 }
 
-function buildFormReport(formId: number): FormReportData {
+function buildLocalFormReport(formId: number): FormReportData {
   ensureSeededStorage();
   if (!Number.isInteger(formId) || formId <= 0) {
     throw createApiError(400, 'Invalid form ID.');
@@ -629,6 +949,7 @@ function buildFormReport(formId: number): FormReportData {
           id: `${resp.id}-${q.id}`,
           question_text: q.text,
           comment: text,
+          department: resp.department || 'CSE',
           submitted_at: resp.submitted_at,
         });
       }
@@ -651,8 +972,8 @@ function buildFormReport(formId: number): FormReportData {
   };
 }
 
-function handleAiSummary(formId: number): { source: string; summary: AiSummaryData } {
-  const report = buildFormReport(formId);
+function handleLocalAiSummary(formId: number): { source: string; summary: AiSummaryData } {
+  const report = buildLocalFormReport(formId);
   if (report.total_responses === 0) {
     throw createApiError(
       400,
@@ -697,18 +1018,14 @@ function handleAiSummary(formId: number): { source: string; summary: AiSummaryDa
     areasForImprovement = 'Student comments highlight scheduling, pacing, and resource distribution bottlenecks to address in the upcoming cycle.';
   }
 
-  let actionableRecommendation: string;
   const suggestionComment =
     commentTexts.find((c) => /adding|more|spreading|extra|sharing|recap|improve|reduce|counter|session|timed/i.test(c)) ||
     commentTexts[0];
 
-  if (suggestionComment && lowestStat) {
-    actionableRecommendation = `Launch a targeted improvement cycle for "${lowestStat.question_text}" directly informed by student feedback — specifically addressing remarks such as "${firstSentenceOf(suggestionComment)}" — and re-measure before the next review milestone.`;
-  } else if (suggestionComment) {
-    actionableRecommendation = `Review recurring student suggestions (including "${firstSentenceOf(suggestionComment)}") with the ${report.form.category.toLowerCase()} coordinator and publish a brief follow-up action note to students.`;
-  } else {
-    actionableRecommendation = `Hold a 15-minute review with class representatives focused on "${lowestStat?.question_text || report.form.title}" to convert quantitative findings into concrete next-semester adjustments.`;
-  }
+  const actionableRecommendation =
+    suggestionComment && lowestStat
+      ? `Launch a targeted improvement cycle for "${lowestStat.question_text}" directly informed by student feedback — specifically addressing remarks such as "${firstSentenceOf(suggestionComment)}" — and re-measure before the next review milestone.`
+      : `Hold a 15-minute review with class representatives focused on "${lowestStat?.question_text || report.form.title}" to convert quantitative findings into concrete next-semester adjustments.`;
 
   return {
     source: 'CampusPulse Local Insight Engine',
@@ -723,31 +1040,66 @@ function handleAiSummary(formId: number): { source: string; summary: AiSummaryDa
 export const api = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async get<T = any>(url: string, config?: { params?: Record<string, unknown> }): Promise<{ data: T }> {
+    const mode = await detectBackendMode();
+    if (mode === 'sqlite-api') {
+      try {
+        const res = await http.get<T>(url, config);
+        return { data: res.data };
+      } catch (err) {
+        if (axios.isAxiosError(err) && err.response && err.response.status !== 404) {
+          throw err;
+        }
+        backendMode = 'local-storage';
+      }
+    }
+
     if (url === '/forms') {
-      return { data: handleGetForms(config?.params) as T };
+      return { data: handleLocalGetForms(config?.params) as T };
+    }
+    if (url === '/overview') {
+      return { data: handleLocalOverview() as T };
+    }
+    if (url === '/submissions') {
+      return { data: handleLocalSubmissions() as T };
+    }
+    if (url === '/database/inspect') {
+      return { data: handleLocalInspect() as T };
     }
     const reportMatch = url.match(/^\/forms\/(\d+)\/report$/);
     if (reportMatch) {
-      return { data: buildFormReport(Number(reportMatch[1])) as T };
+      return { data: buildLocalFormReport(Number(reportMatch[1])) as T };
     }
     throw createApiError(404, `Unknown local route: GET ${url}`);
   },
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async post<T = any>(url: string, body: Record<string, unknown> = {}): Promise<{ data: T }> {
+    const mode = await detectBackendMode();
+    if (mode === 'sqlite-api') {
+      try {
+        const res = await http.post<T>(url, body);
+        return { data: res.data };
+      } catch (err) {
+        if (axios.isAxiosError(err) && err.response && err.response.status !== 404) {
+          throw err;
+        }
+        backendMode = 'local-storage';
+      }
+    }
+
     if (url === '/login') {
-      return { data: handleLogin(body) as T };
+      return { data: handleLocalLogin(body) as T };
     }
     if (url === '/forms') {
-      return { data: handleCreateForm(body) as T };
+      return { data: handleLocalCreateForm(body) as T };
     }
     const submitMatch = url.match(/^\/forms\/(\d+)\/submit$/);
     if (submitMatch) {
-      return { data: handleSubmitFeedback(Number(submitMatch[1]), body) as T };
+      return { data: handleLocalSubmitFeedback(Number(submitMatch[1]), body) as T };
     }
     const summaryMatch = url.match(/^\/forms\/(\d+)\/ai-summary$/);
     if (summaryMatch) {
-      return { data: handleAiSummary(Number(summaryMatch[1])) as T };
+      return { data: handleLocalAiSummary(Number(summaryMatch[1])) as T };
     }
     throw createApiError(404, `Unknown local route: POST ${url}`);
   },

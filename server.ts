@@ -6,7 +6,13 @@ import fs from 'fs';
 import path from 'path';
 import { GoogleGenAI } from '@google/genai';
 import { createServer as createViteServer } from 'vite';
-import { getDb, initDatabase } from './server-db.ts';
+import {
+  getAllSubmissions,
+  getDb,
+  getOverviewStats,
+  initDatabase,
+  inspectDatabaseTables,
+} from './server-db.ts';
 import type { QuestionItem, UserRecord } from './server-db.ts';
 
 dotenv.config();
@@ -22,6 +28,7 @@ interface SessionPayload {
   username: string;
   name: string;
   role: 'student' | 'teacher' | 'admin';
+  department: string;
   iat: number;
 }
 
@@ -118,12 +125,37 @@ function parseFormRow(row: {
   };
 }
 
-// POST /api/login — authenticates seeded users or auto-registers new USNs/usernames
+// GET /api/health — confirms live SQLite backend availability
+app.get('/api/health', (_req: Request, res: Response) => {
+  res.json({ status: 'ok', database: 'sqlite', file: 'feedback.db' });
+});
+
+// GET /api/download-report — direct browser download for the compiled final Project Report PDF
+app.get('/api/download-report', (_req: Request, res: Response) => {
+  const candidates = [
+    path.resolve(process.cwd(), 'public/CampusPulse_Final_Project_Report.pdf'),
+    path.resolve(process.cwd(), 'dist/CampusPulse_Final_Project_Report.pdf'),
+  ];
+  const filePath = candidates.find((p) => fs.existsSync(p));
+  if (!filePath) {
+    res.status(404).json({ detail: 'Final project report PDF is not available yet.' });
+    return;
+  }
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader(
+    'Content-Disposition',
+    'attachment; filename="CampusPulse_Final_Project_Report.pdf"'
+  );
+  res.sendFile(filePath);
+});
+
+// POST /api/login — authenticates seeded users or auto-registers new USNs/usernames with department
 app.post('/api/login', (req: Request, res: Response) => {
   try {
     const rawUsername = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
     const rawName = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
     const rawRole = typeof req.body?.role === 'string' ? req.body.role.trim().toLowerCase() : 'student';
+    const rawDept = typeof req.body?.department === 'string' ? req.body.department.trim() : '';
 
     if (!rawUsername || rawUsername.length < 3 || rawUsername.length > 40) {
       res.status(400).json({ detail: 'Please enter a valid USN or username (3–40 characters).' });
@@ -137,7 +169,7 @@ app.post('/api/login', (req: Request, res: Response) => {
 
     const db = getDb();
     const existing = db
-      .prepare('SELECT id, username, name, role, created_at FROM users WHERE LOWER(username) = LOWER(?)')
+      .prepare('SELECT id, username, name, role, department, created_at FROM users WHERE LOWER(username) = LOWER(?)')
       .get(rawUsername) as UserRecord | undefined;
 
     let userRecord: UserRecord;
@@ -148,11 +180,12 @@ app.post('/api/login', (req: Request, res: Response) => {
     } else {
       const normalizedUsername = rawRole === 'student' ? rawUsername.toUpperCase() : rawUsername;
       const displayName = rawName || normalizedUsername;
+      const department = rawDept || (rawRole === 'admin' ? 'Administration' : 'CSE');
       const info = db
-        .prepare('INSERT INTO users (username, name, role) VALUES (?, ?, ?)')
-        .run(normalizedUsername, displayName, rawRole);
+        .prepare('INSERT INTO users (username, name, role, department) VALUES (?, ?, ?, ?)')
+        .run(normalizedUsername, displayName, rawRole, department.slice(0, 40));
       userRecord = db
-        .prepare('SELECT id, username, name, role, created_at FROM users WHERE id = ?')
+        .prepare('SELECT id, username, name, role, department, created_at FROM users WHERE id = ?')
         .get(info.lastInsertRowid) as UserRecord;
       isNewUser = true;
     }
@@ -161,6 +194,7 @@ app.post('/api/login', (req: Request, res: Response) => {
       username: userRecord.username,
       name: userRecord.name,
       role: userRecord.role,
+      department: userRecord.department || 'CSE',
       iat: Date.now(),
     });
 
@@ -170,6 +204,7 @@ app.post('/api/login', (req: Request, res: Response) => {
         username: userRecord.username,
         name: userRecord.name,
         role: userRecord.role,
+        department: userRecord.department || 'CSE',
       },
       token,
       auto_registered: isNewUser,
@@ -177,6 +212,36 @@ app.post('/api/login', (req: Request, res: Response) => {
   } catch (err) {
     console.error('[POST /api/login] Error:', err);
     res.status(500).json({ detail: 'Unable to sign in right now. Please try again.' });
+  }
+});
+
+// GET /api/overview — institutional summary (Total Submissions, Most Active Form, Department & Category summaries)
+app.get('/api/overview', requireRole(['teacher', 'admin']), (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    res.json(getOverviewStats());
+  } catch (err) {
+    console.error('[GET /api/overview] Error:', err);
+    res.status(500).json({ detail: 'Failed to load overview metrics.' });
+  }
+});
+
+// GET /api/submissions — all persisted feedback submissions across forms and departments
+app.get('/api/submissions', requireRole(['teacher', 'admin']), (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    res.json({ submissions: getAllSubmissions() });
+  } catch (err) {
+    console.error('[GET /api/submissions] Error:', err);
+    res.status(500).json({ detail: 'Failed to load submissions.' });
+  }
+});
+
+// GET /api/database/inspect — live SQLite table browser data for teachers & admins
+app.get('/api/database/inspect', requireRole(['teacher', 'admin']), (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    res.json(inspectDatabaseTables());
+  } catch (err) {
+    console.error('[GET /api/database/inspect] Error:', err);
+    res.status(500).json({ detail: 'Failed to inspect SQLite database.' });
   }
 });
 
@@ -322,6 +387,11 @@ app.post('/api/forms/:formId/submit', requireRole(['student']), (req: Authentica
     }
 
     const studentUsn = req.user!.username;
+    const department =
+      (typeof req.body?.department === 'string' && req.body.department.trim()) ||
+      req.user!.department ||
+      'CSE';
+
     const existing = db
       .prepare('SELECT id FROM responses WHERE form_id = ? AND LOWER(student_usn) = LOWER(?)')
       .get(formId, studentUsn);
@@ -359,16 +429,15 @@ app.post('/api/forms/:formId/submit', requireRole(['student']), (req: Authentica
       }
     }
 
-    db.prepare('INSERT INTO responses (form_id, student_usn, answers_json) VALUES (?, ?, ?)').run(
-      formId,
-      studentUsn,
-      JSON.stringify(cleanAnswers)
-    );
+    db.prepare(
+      'INSERT INTO responses (form_id, student_usn, department, answers_json) VALUES (?, ?, ?, ?)'
+    ).run(formId, studentUsn, department.slice(0, 40), JSON.stringify(cleanAnswers));
 
     res.status(201).json({
-      message: 'Your feedback has been recorded anonymously.',
+      message: 'Your feedback has been recorded anonymously in SQLite.',
       form_id: formId,
       student_usn: studentUsn,
+      department,
     });
   } catch (err: unknown) {
     if (err instanceof Error && err.message.includes('UNIQUE constraint failed')) {
@@ -403,16 +472,18 @@ function buildFormReport(formId: number) {
 
   const questions = JSON.parse(formRow.questions_json) as QuestionItem[];
   const responseRows = db
-    .prepare('SELECT id, student_usn, answers_json, submitted_at FROM responses WHERE form_id = ? ORDER BY submitted_at DESC')
+    .prepare('SELECT id, student_usn, department, answers_json, submitted_at FROM responses WHERE form_id = ? ORDER BY submitted_at DESC')
     .all(formId) as Array<{
     id: number;
     student_usn: string;
+    department: string;
     answers_json: string;
     submitted_at: string;
   }>;
 
   const parsedResponses = responseRows.map((r) => ({
     id: r.id,
+    department: r.department,
     submitted_at: r.submitted_at,
     answers: JSON.parse(r.answers_json) as Record<string, number | string>,
   }));
@@ -459,6 +530,7 @@ function buildFormReport(formId: number) {
     id: string;
     question_text: string;
     comment: string;
+    department: string;
     submitted_at: string;
   }> = [];
 
@@ -470,6 +542,7 @@ function buildFormReport(formId: number) {
           id: `${r.id}-${q.id}`,
           question_text: q.text,
           comment: text,
+          department: r.department || 'CSE',
           submitted_at: r.submitted_at,
         });
       }
@@ -634,6 +707,11 @@ Return ONLY valid JSON with these exact three string fields (each concise, speci
 });
 
 async function startServer(): Promise<void> {
+  const publicDir = path.resolve(process.cwd(), 'public');
+  if (fs.existsSync(publicDir)) {
+    app.use(express.static(publicDir));
+  }
+
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: { middlewareMode: true },

@@ -4,15 +4,15 @@ import { localApi } from '../localApi.js';
 
 const ROLE_OPTIONS = [
   { value: 'student', label: 'Student', hint: 'Enter your USN (e.g. 1TD25CS268)' },
-  { value: 'teacher', label: 'Teacher', hint: 'Enter faculty username (e.g. prof_sharma)' },
+  { value: 'teacher', label: 'Teacher', hint: 'Enter faculty username (e.g. dr_shanthi)' },
   { value: 'admin', label: 'Admin', hint: 'Enter admin username (e.g. admin_bmsit)' },
 ];
 
 const QUICK_ACCOUNTS = [
   { username: '1TD25CS268', name: 'Satchit S', role: 'student', note: 'Student · 1TD25CS268' },
-  { username: '1BY25CS043', name: 'Anjali Yadav', role: 'student', note: 'Student · 1BY25CS043' },
-  { username: 'prof_sharma', name: 'Prof. Arvind Sharma', role: 'teacher', note: 'Faculty · OS BCS303' },
-  { username: 'admin_bmsit', name: 'Dr. Kavitha Rao', role: 'admin', note: 'Administrator' },
+  { username: '1BY25CS059', name: 'Ashish Kumar Tambre', role: 'student', note: 'Student · 1BY25CS059' },
+  { username: 'dr_shanthi', name: 'Dr. Shanthi D L', role: 'teacher', note: 'Faculty · DSA BCS304' },
+  { username: 'admin_bmsit', name: 'Dr. Narasimha Murthy M S', role: 'admin', note: 'Administrator' },
 ];
 
 export default function Login({ onLoginSuccess }) {

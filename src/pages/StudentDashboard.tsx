@@ -105,6 +105,7 @@ export default function StudentDashboard({ user }: StudentDashboardProps) {
     try {
       const response = await api.post(`/forms/${selectedForm.id}/submit`, {
         student_usn: user.username,
+        department: user.department || 'CSE',
         answers,
       });
       setSubmitSuccess(response.data.message || 'Feedback submitted successfully.');

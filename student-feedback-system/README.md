@@ -69,9 +69,9 @@ Open `http://localhost:5173`. Vite proxies `/api/*` requests to `http://127.0.0.
 | Username / USN | Display Name        | Role    |
 | -------------- | ------------------- | ------- |
 | `1TD25CS268`   | Satchit S           | student |
-| `1BY25CS043`   | Anjali Yadav        | student |
-| `prof_sharma`  | Prof. Arvind Sharma | teacher |
-| `admin_bmsit`  | Dr. Kavitha Rao     | admin   |
+| `1BY25CS059`   | Ashish Kumar Tambre | student |
+| `dr_shanthi`   | Dr. Shanthi D L          | teacher |
+| `admin_bmsit`  | Dr. Narasimha Murthy M S | admin   |
 
 New student USNs or staff usernames entered at login are auto-registered in SQLite.
 
